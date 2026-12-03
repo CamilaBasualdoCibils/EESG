@@ -194,10 +194,10 @@ void TerrainSystem::Compute(RenderGraphExecutePassContext& execute,
     commands.CopyBuffer(uniform, outputQueue, 8, 0,
                         4); // reset next queue before dispatch
   if (mode == 1)
-    commands.MemoryBarrier({.srcStageMask = PipelineStage::Transfer,
+    commands.PipelineBarrier({.memoryBarriers = std::array{MemoryBarrierDesc{.srcStageMask = PipelineStage::Transfer,
         .srcAccessMask = PipelineAccess::TransferWrite,
         .dstStageMask = PipelineStage::ComputeShader,
-        .dstAccessMask = {PipelineAccess::ShaderStorageRead, PipelineAccess::ShaderStorageWrite}});
+        .dstAccessMask = {PipelineAccess::ShaderStorageRead, PipelineAccess::ShaderStorageWrite}}}});
   commands.BindPipeline(pipeline);
   commands.BindDescriptorSet(0, set);
   commands.Dispatch(mode == 0 ? 1 : (TerrainNodeCapacity + 63) / 64, 1, 1);
@@ -271,10 +271,10 @@ void TerrainSystem::BuildGraph(RenderGraph& graph, IRenderDevice& device,
         auto& c = *e.commandList;
         c.CopyBuffer(upload, input, 0, 0, bytes.size());
         // Consume the upload and reuse terrain storage from the previous frame.
-        c.MemoryBarrier({.srcStageMask = {PipelineStage::Transfer, PipelineStage::ComputeShader},
+        c.PipelineBarrier({.memoryBarriers = std::array{MemoryBarrierDesc{.srcStageMask = {PipelineStage::Transfer, PipelineStage::ComputeShader},
             .srcAccessMask = {PipelineAccess::TransferWrite, PipelineAccess::ShaderStorageWrite},
             .dstStageMask = PipelineStage::ComputeShader,
-            .dstAccessMask = {PipelineAccess::ShaderStorageRead, PipelineAccess::ShaderStorageWrite}});
+            .dstAccessMask = {PipelineAccess::ShaderStorageRead, PipelineAccess::ShaderStorageWrite}}}});
         c.BindPipeline(residency_);
         c.BindDescriptorSet(0, set);
         c.Dispatch(1, 1, 1);
@@ -305,10 +305,10 @@ void TerrainSystem::BuildGraph(RenderGraph& graph, IRenderDevice& device,
                       RenderGraphExecutePassContext& e)
         {
           // Each level consumes the preceding dispatch's queue and terrain writes.
-          e.commandList->MemoryBarrier({.srcStageMask = PipelineStage::ComputeShader,
+          e.commandList->PipelineBarrier({.memoryBarriers = std::array{MemoryBarrierDesc{.srcStageMask = PipelineStage::ComputeShader,
               .srcAccessMask = PipelineAccess::ShaderStorageWrite,
               .dstStageMask = PipelineStage::ComputeShader,
-              .dstAccessMask = {PipelineAccess::ShaderStorageRead, PipelineAccess::ShaderStorageWrite}});
+              .dstAccessMask = {PipelineAccess::ShaderStorageRead, PipelineAccess::ShaderStorageWrite}}}});
           Compute(e, Buffer(r, d.in), Buffer(r, d.out), Buffer(r, d.tree, true),
                   Buffer(r, d.input), 1, level, residency_);
         });
@@ -357,17 +357,17 @@ void TerrainSystem::BuildGraph(RenderGraph& graph, IRenderDevice& device,
             ++skippedReadbacks_;
           else
           {
-            c.MemoryBarrier({.srcStageMask = PipelineStage::ComputeShader,
+            c.PipelineBarrier({.memoryBarriers = std::array{MemoryBarrierDesc{.srcStageMask = PipelineStage::ComputeShader,
                 .srcAccessMask = PipelineAccess::ShaderStorageWrite,
                 .dstStageMask = PipelineStage::Transfer,
-                .dstAccessMask = PipelineAccess::TransferRead});
+                .dstAccessMask = PipelineAccess::TransferRead}}});
             c.CopyBuffer(Buffer(r, d.tree, true),
                          Buffer(r, d.slots[index], true), 0, 0,
                          TerrainBufferBytes);
-            c.MemoryBarrier({.srcStageMask = PipelineStage::Transfer,
+            c.PipelineBarrier({.memoryBarriers = std::array{MemoryBarrierDesc{.srcStageMask = PipelineStage::Transfer,
                 .srcAccessMask = PipelineAccess::TransferWrite,
                 .dstStageMask = PipelineStage::Host,
-                .dstAccessMask = PipelineAccess::HostRead});
+                .dstAccessMask = PipelineAccess::HostRead}}});
             auto& slot = readbacks_[index];
             if (!slot.semaphore)
               slot.semaphore =
